@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, email, displayName, photoURL, settings
+    //
+    // Collection: tasks
+    // Fields: userId, title, status, priority, dueDate, createdAt
+    //
+    // Collection: finances
+    // Fields: userId, type, amount, category, description, date
+    //
+    // Collection: conversations
+    // Fields: userId, messages
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isNewDocOwner() {
+      return isAuthenticated() && request.auth.uid == request.resource.data.userId;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid is string &&
+             data.email is string;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['userId', 'title', 'status']) &&
+             data.userId is string &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.status in ['pending', 'completed'];
+    }
+
+    function isValidFinance(data) {
+      return data.keys().hasAll(['userId', 'type', 'amount', 'date']) &&
+             data.userId is string &&
+             data.type in ['income', 'expense'] &&
+             data.amount is number &&
+             data.date is string;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll(['userId', 'messages']) &&
+             data.userId is string &&
+             data.messages is list;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isDocOwner();
+      allow create: if isNewDocOwner() && isValidTask(request.resource.data);
+      allow update: if isDocOwner() && isNewDocOwner() && isValidTask(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /finances/{financeId} {
+      allow read: if isDocOwner();
+      allow create: if isNewDocOwner() && isValidFinance(request.resource.data);
+      allow update: if isDocOwner() && isNewDocOwner() && isValidFinance(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /conversations/{conversationId} {
+      allow read: if isDocOwner();
+      allow create: if isNewDocOwner() && isValidConversation(request.resource.data);
+      allow update: if isDocOwner() && isNewDocOwner() && isValidConversation(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+  }
+}

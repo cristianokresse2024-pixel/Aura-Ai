@@ -1,0 +1,5 @@
+{
+  "name": "Aura AI",
+  "description": "Assistente pessoal inteligente para organização de rotina e finanças com interface premium e comandos de voz.",
+  "requestFramePermissions": ["microphone"]
+}
